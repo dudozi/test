@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>에세이 클럽</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="에세이 클럽">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+  :root { --main: #111; --bg: #FFF; --accent: #ff4d4d; }
+  body {
+    margin: 0; background: var(--bg); font-family: -apple-system, sans-serif; color: var(--main);
+    height: 100svh; width: 100%; position: fixed; overflow: hidden;
+  }
+  * { box-sizing: border-box; }
+  .app { max-width: 420px; margin: auto; height: 100svh; display: flex; flex-direction: column; position: relative; background: var(--bg); }
+  .content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 24px 20px; }
+  .hidden { display: none !important; }
+
+  .header {
+    padding: calc(15px + env(safe-area-inset-top)) 24px 10px;
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .header h1 { font-size: 20px; font-weight: 800; text-decoration: underline; cursor: pointer; margin: 0; }
+
+  .tab-nav {
+    display: flex; background: #FFF; border-top: 2px solid var(--main);
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    width: 100%; gap: 10px; z-index: 1000; flex-shrink: 0;
+  }
+  .tab-btn { flex: 1; border: 2px solid var(--main); padding: 14px 0; background: #FFF; border-radius: 12px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .tab-btn.active { background: var(--main); color: #FFF; }
+
+  .private-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 15px 0; font-weight: 600; font-size: 13px; color: #666; cursor: pointer; }
+  .private-wrap input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+
+  .modal-overlay { position: fixed; inset: 0; background: #FFF; display: flex; align-items: center; justify-content: center; z-index: 9999; }
+  .edit-container { width: 100%; height: 100%; padding: 60px 24px; display: flex; flex-direction: column; overflow-y: auto; }
+
+  .btn-next { width: 100%; padding: 20px; background: var(--main); color: #FFF; border: none; border-radius: 16px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .btn-next:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-outline { width: 100%; padding: 20px; background: #FFF; color: var(--main); border: 2px solid var(--main); border-radius: 16px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  input, textarea { width: 100%; padding: 18px; border: 2px solid var(--main); border-radius: 16px; font-size: 16px; outline: none; margin-bottom: 12px; font-family: inherit; background: #FFF; }
+  .mini-profile { width: 32px; height: 32px; border-radius: 50%; background: var(--main); color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+  .feed-card { border: 2px solid #111; border-radius: 20px; padding: 20px; margin-bottom: 15px; }
+  .keyword-tag { display: inline-block; background: #f0f0f0; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; margin-bottom: 12px; border: 1px solid #DDD; }
+  .already-submitted-banner { background: #f0f0f0; border: 2px solid #111; border-radius: 16px; padding: 20px; text-align: center; font-weight: 700; margin-top: 20px; }
+
+  /* 피드 필터 바 */
+  .feed-filter-bar { display: flex; gap: 6px; padding: 0 0 14px; width: 100%; justify-content: space-between; }
+  .feed-filter-btn {
+    display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1;
+    padding: 8px 0; border: 2px solid #111; border-radius: 100px;
+    font-size: 11px; font-weight: 700; background: #FFF; color: #111;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .feed-filter-btn.active { background: #111; color: #FFF; }
+  .feed-filter-btn .icon { font-size: 12px; }
+
+  /* 바텀 시트 모바일 스크롤 해결 */
+  .sheet-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 10001;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .sheet-overlay.open { opacity: 1; pointer-events: auto; }
+
+  .bottom-sheet {
+    position: fixed; left: 0; right: 0; bottom: -100%;
+    z-index: 10002;
+    background: #FFF;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -8px 40px rgba(0,0,0,0.18);
+    transition: bottom 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+    height: 50svh;
+    max-height: 50svh;
+    display: flex; flex-direction: column;
+    pointer-events: auto;
+  }
+  .bottom-sheet.open { bottom: 0; }
+
+  .sheet-handle-bar {
+    width: 40px; height: 4px; border-radius: 2px;
+    background: #DDD; margin: 12px auto 0; flex-shrink: 0;
+  }
+  .sheet-header {
+    padding: 14px 20px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1.5px solid #F0F0F0; flex-shrink: 0;
+  }
+  .sheet-title { font-size: 13px; font-weight: 800; color: #999; letter-spacing: 0.05em; }
+  .sheet-close-btn {
+    background: none; border: none; cursor: pointer;
+    font-size: 20px; color: #999; padding: 0; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px;
+  }
+  .sheet-body {
+    flex: 1;
+    overflow-y: scroll !important; 
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain;
+    padding: 10px 16px calc(30px + env(safe-area-inset-bottom)); 
+  }
+
+  /* 멤버/글감 선택 리스트 */
+  .member-list { display: flex; flex-direction: column; gap: 6px; }
+  .member-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px; border: 2px solid #E8E8E8; border-radius: 14px;
+    cursor: pointer; font-size: 13px; font-weight: 700;
+    transition: all 0.15s;
+  }
+  .member-item:active { transform: scale(0.98); }
+  .member-item:hover { border-color: #111; }
+  .member-item.selected { border-color: #111; background: #111; color: #FFF; }
+  .member-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #111; color: #FFF;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; flex-shrink: 0;
+  }
+  .member-item.selected .member-avatar { background: #FFF; color: #111; }
+
+  .feed-section-header { padding: 10px 0 8px; margin: 16px 0 8px; border-bottom: 2px solid #111; }
+  .feed-section-keyword { font-size: 15px; font-weight: 800; }
+  .feed-section-count { font-size: 12px; color: #999; margin-top: 2px; }
+
+  /* 피드 카드 본문 접힘 */
+  .feed-body {
+    white-space: pre-wrap; margin: 0;
+    overflow: hidden;
+    line-height: 1.6;
+    max-height: calc(1.6em * 4);
+  }
+  .feed-body.expanded {
+    max-height: none;
+  }
+  .feed-more-btn {
+    background: none; border: none; padding: 6px 0 0;
+    font-size: 12px; color: #999; cursor: pointer;
+    text-decoration: underline; display: block;
+  }
+
+  /* ── 파일럿 1기(pilot) 가로 슬라이드 전용 확장 스타일 ─────────────────────── */
+  .carousel-container {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    margin-top: 10px;
+    padding-bottom: 40px;
+  }
+  .carousel-section {
+    border-bottom: 1.5px dashed #EEE;
+    padding-bottom: 24px;
+  }
+  .carousel-section:last-child {
+    border-bottom: none;
+  }
+  .carousel-keyword-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 14px;
+  }
+  .carousel-keyword-title {
+    font-size: 17px;
+    font-weight: 900;
+    margin: 0;
+    color: var(--main);
+  }
+  .carousel-keyword-count {
+    font-size: 12px;
+    color: #999;
+    font-weight: 700;
+  }
+  .carousel-track {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 4px 12px 4px;
+    margin: 0 -4px;
+  }
+  .carousel-track::-webkit-scrollbar { display: none; }
+  .carousel-track { -ms-overflow-style: none; scrollbar-width: none; }
+
+  .carousel-card {
+    flex: 0 0 88%; /* 카드 가로 비중을 높여 시원하게 구성 */
+    scroll-snap-align: start;
+    border: 2.5px solid #111;
+    border-radius: 24px;
+    padding: 24px;
+    background: #FFF;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-shadow: 4px 4px 0px #111; /* 기존 서비스의 아이덴티티 볼드 네모 감성 유지 */
+    min-height: 380px; /* 세로 높이를 시원하게 키움 */
+    max-height: 420px;
+  }
+  .carousel-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  .carousel-card-title {
+    margin: 4px 0 10px 0;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .carousel-card-body {
+    white-space: pre-wrap;
+    margin: 0;
+    line-height: 1.65;
+    font-size: 14.5px;
+    color: #222;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 10; /* 최대 10줄까지 시원하게 보여줌 */
+    -webkit-box-orient: vertical;
+    flex: 1;
+  }
+  .carousel-card-footer {
+    margin-top: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #999;
+    flex-shrink: 0;
+    padding-top: 10px;
+    border-top: 1px solid #F0F0F0;
+  }
+
+  /* 인증 UI */
+  .auth-box { padding: 32px 24px; width: 100%; max-width: 360px; }
+  .auth-box h2 { font-size: 26px; font-weight: 800; margin: 0 0 6px; }
+  .auth-sub { font-size: 14px; color: #888; margin: 0 0 28px; line-height: 1.6; }
+  .auth-error { font-size: 13px; color: var(--accent); margin: -6px 0 10px; min-height: 18px; }
+  .auth-back { background: none; border: none; font-size: 14px; color: #999; margin-top: 16px; cursor: pointer; text-decoration: underline; display: block; width: 100%; text-align: center; }
+  .auth-divider { text-align: center; color: #CCC; font-size: 13px; margin: 12px 0; }
+
+  /* 기수 전환 사이드 패널 */
+  .batch-panel {
+    position: fixed; top: 0; right: -280px; width: 260px; height: 100%;
+    background: #FFF; border-left: 2px solid #111; z-index: 9998;
+    padding: calc(20px + env(safe-area-inset-top)) 20px 20px;
+    display: flex; flex-direction: column; gap: 12px;
+    transition: right 0.3s ease; box-shadow: -4px 0 20px rgba(0,0,0,0.08);
+  }
+  .batch-panel.open { right: 0; }
+  .batch-panel-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.2); z-index: 9997; display: none; }
+  .batch-panel-overlay.open { display: block; }
+  .batch-panel h3 { font-size: 13px; font-weight: 800; margin: 0 0 4px; color: #999; }
+  .batch-btn { width: 100%; padding: 14px 16px; border: 2px solid #111; border-radius: 12px; background: #FFF; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; margin-bottom: 8px; }
+  .batch-btn.active { background: #111; color: #FFF; }
+  .batch-panel-close { margin-top: auto; background: none; border: none; font-size: 13px; color: #999; text-decoration: underline; cursor: pointer; }
+
+  /* 글감 관리 카드 */
+  .kw-manage-card { border: 1.5px solid #DDD; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kw-date { font-size: 11px; color: #999; margin-top: 2px; }
+  .kw-manage-btns { display: flex; gap: 8px; flex-shrink: 0; }
+  .kw-btn { border: 1.5px solid #111; background: #FFF; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .kw-btn.del { border-color: var(--accent); color: var(--accent); }
+  #tab-today { height: 100%; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div id="mainUI" class="hidden" style="flex-direction:column; height:100%;">
+    <div class="header">
+      <h1 id="mainTitle">에세이 클럽</h1>
+      <div id="myCircle" class="mini-profile">?</div>
+    </div>
+
+    <div class="content" id="tab-today">
+      <div style="padding:40px 0 20px; border-bottom:2px solid #111; margin-bottom:30px; display:flex; justify-content:space-between; align-items:center;">
+        <h2 id="dynamicWelcome" style="font-size:24px; font-weight:400; line-height:1.4; margin:0;">반가워요!</h2>
+        <img src="mole.png" style="width:80px;" onerror="this.style.display='none'">
+      </div>
+      <div style="border:2.5px solid #111; border-radius:24px; padding:30px; margin-bottom:30px; box-shadow:8px 8px 0px #111;">
+        <small style="font-weight:800;">오늘의 글감</small>
+        <h2 id="dispKeyword" style="margin:12px 0 0; font-size:24px; font-weight:800;">...</h2>
+      </div>
+      <div id="statusList" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;"></div>
+    </div>
+
+    <div class="content hidden" id="tab-write">
+      <div style="padding-top:20px;">
+        <div style="background:#f9f9f9; padding:15px; border-radius:15px; margin-bottom:20px;">
+          💡 글감: <span id="writeTabKeyword">...</span>
+        </div>
+        <div id="writeForm">
+          <input id="postTitle" type="text" placeholder="제목">
+          <textarea id="postText" style="height:300px;" placeholder="생각을 채워주세요."></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin:-6px 0 12px 0;">
+            <span style="font-size:12px; color:#999; margin-left:4px;"><span id="charCount">0</span>자 / 1000자 (공백포함)</span>
+            <span id="autosaveStatus" style="font-size:11px; color:#bbb;"></span>
+          </div>
+          <label class="private-wrap"><input type="checkbox" id="isPrivate"> <span>비밀글로 업로드</span></label>
+          <button id="submitBtn" class="btn-next" style="opacity:0.3;" disabled>제출하기</button>
+        </div>
+        <div id="alreadySubmitted" class="already-submitted-banner hidden">
+          ✅ 오늘의 글을 이미 제출했어요!<br>
+          <span style="font-weight:400; font-size:14px; margin-top:8px; display:block;">피드에서 확인해보세요.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="content hidden" id="tab-feed">
+      <div style="padding-top:20px;">
+        <h2 style="font-weight:800; margin:0 0 14px;">피드</h2>
+
+        <div class="feed-filter-bar" id="feedFilterBar">
+          <button class="feed-filter-btn active" id="filterBtnAll" onclick="applyFilter('all')">
+            전체
+          </button>
+          <button class="feed-filter-btn" id="filterBtnKeyword" onclick="toggleKeywordPicker(event)">
+            <span class="icon">📅</span> 글감별
+          </button>
+          <button class="feed-filter-btn" id="filterBtnMine" onclick="applyFilter('mine')">
+            <span class="icon">✍️</span> 내 글만
+          </button>
+          <button class="feed-filter-btn" id="filterBtnMember" onclick="toggleMemberPicker(event)">
+            <span class="icon">👤</span> 멤버별
+          </button>
+        </div>
+
+        <div id="feedList"></div>
+      </div>
+    </div>
+
+    <div class="tab-nav">
+      <button class="tab-btn active" id="btn-today" onclick="switchTab('today')">오늘</button>
+      <button class="tab-btn" id="btn-write" onclick="switchTab('write')">쓰기</button>
+      <button class="tab-btn" id="btn-feed" onclick="switchTab('feed')">피드</button>
+    </div>
+  </div>
+
+  <div id="editPostModal" class="modal-overlay hidden">
+    <div class="edit-container">
+      <h2 style="font-weight:800; margin-bottom:20px;">에세이 수정</h2>
+      <input id="editPostTitle" type="text" placeholder="제목">
+      <textarea id="editPostText" style="flex:1; min-height:200px;"></textarea>
+      <button id="saveEditBtn" class="btn-next">수정 완료</button>
+      <button onclick="toggleModal('editPostModal', false)" class="auth-back">취소</button>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal-overlay hidden">
+    <div class="edit-container">
+      <h2 style="font-weight:800; margin-bottom:4px;">글감 관리</h2>
+      <p style="color:#666; font-size:14px; margin-bottom:20px;">글감을 추가하거나 수정·삭제할 수 있습니다.</p>
+      <div style="border:2px solid #111; border-radius:16px; padding:16px; margin-bottom:20px;">
+        <p style="font-weight:800; margin:0 0 12px;">새 글감 추가</p>
+        <input id="newKw" placeholder="글감 내용">
+        <div style="display:flex; gap:8px;">
+          <input id="kwDate" type="date" style="flex:1; margin-bottom:12px;">
+          <input id="kwTime" type="time" style="flex:1; margin-bottom:12px;" value="07:00">
+        </div>
+        <div style="font-size:12px; color:#999; margin:-6px 0 12px;">공개 날짜와 시각을 설정하세요.</div>
+        <button id="saveKwBtn" class="btn-next" style="padding:14px;">저장하기</button>
+      </div>
+      <p style="font-weight:800; margin:0 0 12px;">등록된 글감</p>
+      <div id="kwList" style="overflow-y:auto; flex:1;"></div>
+      <button onclick="toggleModal('adminModal', false)" class="auth-back">닫기</button>
+    </div>
+  </div>
+
+  <div class="batch-panel-overlay" id="batchOverlay" onclick="closeBatchPanel()"></div>
+  <div class="batch-panel" id="batchPanel">
+    <h3>기수 전환</h3>
+    <div id="batchBtnList"></div>
+    <button class="batch-panel-close" onclick="closeBatchPanel()">닫기</button>
+  </div>
+
+  <div id="authModal" class="modal-overlay hidden">
+    <div id="authStep0" class="auth-box">
+      <h2>Essay Club ✍️</h2>
+      <p class="auth-sub">에세이 클럽에 오신 걸 환영해요.<br>해당하는 항목을 선택해주세요.</p>
+      <button id="goNewUser" class="btn-next" style="margin-bottom:12px;">처음 왔어요</button>
+      <div class="auth-divider">또는</div>
+      <button id="goReturning" class="btn-outline" style="margin-top:12px;">이미 가입했어요</button>
+    </div>
+
+    <div id="authStepNewReal" class="auth-box hidden">
+      <h2>기본 정보 입력</h2>
+      <p class="auth-sub">실제 이름과 참여 코드를 입력해주세요.</p>
+      <input id="newRealInput" type="text" placeholder="실명 (예: 홍길동)" maxlength="10">
+      <input id="newCodeInput" type="text" placeholder="참여 코드 (예: ESSAY01)" maxlength="10" style="text-transform:uppercase;">
+      <p id="newRealError" class="auth-error"></p>
+      <button id="newRealBtn" class="btn-next">다음</button>
+      <button id="backToStep0FromReal" class="auth-back">← 뒤로</button>
+    </div>
+
+    <div id="authStepNewNick" class="auth-box hidden">
+      <h2>닉네임 설정</h2>
+      <p class="auth-sub">클럽에서 사용할 닉네임을 입력해주세요.<br>나중에 변경이 어려우니 신중하게 정해주세요!</p>
+      <input id="newNickInput" type="text" placeholder="닉네임 (2~10자)" maxlength="10">
+      <p id="newNickError" class="auth-error"></p>
+      <button id="newNickBtn" class="btn-next">다음</button>
+      <button id="backToStep0FromNew" class="auth-back">← 뒤로</button>
+    </div>
+
+    <div id="authStepNewPin" class="auth-box hidden">
+      <h2>비밀번호 설정</h2>
+      <p class="auth-sub" id="newPinSub">비밀번호 숫자 4자리를 설정해주세요.</p>
+      <input id="newPinInput" type="password" inputmode="numeric" placeholder="숫자 4자리" maxlength="4">
+      <p id="newPinError" class="auth-error"></p>
+      <button id="newPinBtn" class="btn-next">가입 완료</button>
+      <button id="backToNewNick" class="auth-back">← 닉네임 다시 입력</button>
+    </div>
+
+    <div id="authStepRetNick" class="auth-box hidden">
+      <h2>닉네임 입력</h2>
+      <p class="auth-sub">닉네임을 입력해주세요.</p>
+      <input id="retNickInput" type="text" placeholder="닉네임" maxlength="10">
+      <p id="retNickError" class="auth-error"></p>
+      <button id="retNickBtn" class="btn-next">다음</button>
+      <button id="backToStep0FromRet" class="auth-back">← 뒤로</button>
+    </div>
+
+    <div id="authStepRetPin" class="auth-box hidden">
+      <h2>비밀번호 입력</h2>
+      <p class="auth-sub" id="retPinSub">비밀번호 숫자 4자리를 입력해주세요.</p>
+      <input id="retPinInput" type="password" inputmode="numeric" placeholder="숫자 4자리" maxlength="4">
+      <p id="retPinError" class="auth-error"></p>
+      <button id="retPinBtn" class="btn-next">로그인</button>
+      <button id="backToRetNick" class="auth-back">← 닉네임 다시 입력</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeAllSheets()"></div>
+
+<div class="bottom-sheet" id="keywordSheet">
+  <div class="sheet-handle-bar"></div>
+  <div class="sheet-header">
+    <span class="sheet-title">글감 선택</span>
+    <button class="sheet-close-btn" onclick="closeAllSheets()">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="member-list" id="keywordSheetList"></div>
+  </div>
+</div>
+
+<div class="bottom-sheet" id="memberSheet">
+  <div class="sheet-handle-bar"></div>
+  <div class="sheet-header">
+    <span class="sheet-title">상세 보기</span>
+    <button class="sheet-close-btn" onclick="closeAllSheets()">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="member-list" id="memberList"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc,
+         deleteDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, runTransaction }
+  from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const db = getFirestore(initializeApp({
+  apiKey: "AIzaSyBNtJ_BkroRRyq2d2dFLDb4gjumzRX85mk",
+  authDomain: "essay-club.firebaseapp.com",
+  projectId: "essay-club",
+  storageBucket: "essay-club.firebasestorage.app",
+  messagingSenderId: "282430977646",
+  appId: "1:282430977646:web:8a1139948bb7f1b286587f"
+}));
+
+// ── 상태 ─────────────────────────────────────────────────────────────────────
+let myId           = null;
+let myName         = '멤버';
+let amIAdmin       = false;
+let myBatchId      = null;
+let myBatches      = [];
+let currentBatch   = null;
+let allPosts       = [];
+let allKeywords    = [];
+let userMap        = {};
+let todaySubmitted = false;
+let currentKeywordDatetime = null; 
+let currentEditId  = null;
+let profilesUnsub  = null;
+let postsUnsub     = null;
+let keywordsUnsub  = null;
+let globalKeywordsUnsub = null;
+
+let pendingNewNick  = null;
+let pendingRealName = null;
+let pendingBatchId  = null;
+
+const BATCH_CODES = { 'MOLE0': '0', 'MOLE01': '1' };
+const BATCH_LABELS = { 'pilot': '파일럿 1차', '0': '파일럿 2차', '1': '1기' };
+
+const pad = n => String(n).padStart(2, '0');
+const getTodayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+};
+const isSameDay = ts => {
+  if (!ts) return false;
+  const d = ts.toDate();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}` === getTodayISO();
+};
+const isAfterCurrentKeyword = ts => {
+  if (!ts) return false;
+  if (!currentKeywordDatetime) return isSameDay(ts);
+  return ts.toDate() >= new Date(currentKeywordDatetime);
+};
+
+function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  Object.entries(props).forEach(([k, v]) => {
+    if (k === 'style') Object.assign(node.style, v);
+    else if (k === 'className') node.className = v;
+    else if (k === 'textContent') node.textContent = v;
+    else node.setAttribute(k, v);
+  });
+  children.forEach(c => {
+    if (typeof c === 'string') node.appendChild(document.createTextNode(c));
+    else if (c) node.appendChild(c);
+  });
+  return node;
+}
+
+function showStep(id) {
+  ['authStep0','authStepNewReal','authStepNewNick','authStepNewPin','authStepRetNick','authStepRetPin']
+    .forEach(s => document.getElementById(s).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+window.switchTab = id => {
+  document.querySelectorAll('.content').forEach(c => c.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.remove('hidden');
+  document.getElementById('btn-' + id)?.classList.add('active');
+  if (id === 'write' && !todaySubmitted) restoreDraft();
+};
+window.toggleModal = (id, show) =>
+  document.getElementById(id).classList.toggle('hidden', !show);
+
+// ── 세션 복원 ────────────────────────────────────────────────────────────────
+window.onload = async () => {
+  const saved = localStorage.getItem('essay_session');
+  if (saved) {
+    const snap = await getDoc(doc(db, 'profiles', saved));
+    if (snap.exists()) {
+      const d0 = snap.data();
+      myId         = saved;
+      myName       = d0.nickname;
+      amIAdmin     = !!d0.isAdmin;
+      myBatchId    = d0.batchId || 'pilot';
+      myBatches    = d0.batches || [myBatchId];
+      const storedBatch = localStorage.getItem('essay_currentBatch');
+      currentBatch = (storedBatch && myBatches.includes(storedBatch)) ? storedBatch : myBatchId;
+      showMain();
+      return;
+    }
+    localStorage.removeItem('essay_session');
+  }
+  document.getElementById('authModal').classList.remove('hidden');
+};
+
+function showMain() {
+  document.getElementById('authModal').classList.add('hidden');
+  const mainUI = document.getElementById('mainUI');
+  mainUI.classList.remove('hidden');
+  mainUI.style.display = 'flex';
+  startApp();
+}
+
+// ── Step 0: 신규 / 기존 선택 ─────────────────────────────────────────────────
+document.getElementById('goNewUser').addEventListener('click', () => {
+  showStep('authStepNewReal');
+  document.getElementById('newRealInput').focus();
+});
+document.getElementById('goReturning').addEventListener('click', () => {
+  showStep('authStepRetNick');
+  document.getElementById('retNickInput').focus();
+});
+
+// ── 신규 Step 0: 실명 ───────────────────────────────────────────────────────
+document.getElementById('newRealBtn').addEventListener('click', () => {
+  const realName = document.getElementById('newRealInput').value.trim();
+  const code     = document.getElementById('newCodeInput').value.trim().toUpperCase();
+  const errEl    = document.getElementById('newRealError');
+  errEl.textContent = '';
+
+  if (!realName || realName.length < 2) { errEl.textContent = '실명은 2자 이상이어야 합니다.'; return; }
+  if (!code) { errEl.textContent = '참여 코드를 입력해주세요.'; return; }
+  const batchId = BATCH_CODES[code];
+  if (!batchId) { errEl.textContent = '올바르지 않은 참여 코드입니다.'; return; }
+  pendingRealName = realName;
+  pendingBatchId  = batchId;
+  showStep('authStepNewNick');
+  document.getElementById('newNickInput').focus();
+});
+document.getElementById('newRealInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('newRealBtn').click();
+});
+document.getElementById('backToStep0FromReal').addEventListener('click', () => {
+  showStep('authStep0');
+  document.getElementById('newRealInput').value = '';
+  document.getElementById('newCodeInput').value = '';
+  document.getElementById('newRealError').textContent = '';
+  pendingRealName = null;
+  pendingBatchId  = null;
+});
+
+// ── 신규 Step 1: 닉네임 ──────────────────────────────────────────────────────
+document.getElementById('newNickBtn').addEventListener('click', async () => {
+  const nickname = document.getElementById('newNickInput').value.trim();
+  const errEl    = document.getElementById('newNickError');
+  errEl.textContent = '';
+
+  if (!nickname || nickname.length < 2) { errEl.textContent = '닉네임은 2자 이상이어야 합니다.'; return; }
+
+  const btn = document.getElementById('newNickBtn');
+  btn.disabled = true; btn.textContent = '확인 중...';
+  try {
+    const snap = await getDoc(doc(db, 'profiles', nickname));
+    if (snap.exists()) {
+      errEl.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해주세요.';
+      return;
+    }
+    pendingNewNick = nickname;
+    document.getElementById('newPinSub').textContent = `"${nickname}" 으로 가입합니다. 숫자 4자리 비밀번호를 설정해주세요.`;
+    showStep('authStepNewPin');
+    document.getElementById('newPinInput').value = '';
+    document.getElementById('newPinInput').focus();
+  } catch {
+    errEl.textContent = '오류가 발생했습니다. 다시 시도해주세요.';
+  } finally {
+    btn.disabled = false; btn.textContent = '다음';
+  }
+});
+document.getElementById('newNickInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('newNickBtn').click();
+});
+document.getElementById('backToStep0FromNew').addEventListener('click', () => {
+  showStep('authStepNewReal');
+  document.getElementById('newNickInput').value = '';
+  document.getElementById('newNickError').textContent = '';
+});
+
+// ── 신규 Step 2: 비밀번호 설정 ───────────────────────────────────────────────
+document.getElementById('newPinBtn').addEventListener('click', async () => {
+  const pin   = document.getElementById('newPinInput').value.trim();
+  const errEl = document.getElementById('newPinError');
+  errEl.textContent = '';
+
+  if (!pin || pin.length !== 4 || !/^[0-9]{4}$/.test(pin)) {
+    errEl.textContent = '숫자 4자리를 입력해주세요.'; return;
+  }
+
+  const btn = document.getElementById('newPinBtn');
+  btn.disabled = true; btn.textContent = '가입 중...';
+  try {
+    const profileRef = doc(db, 'profiles', pendingNewNick);
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(profileRef);
+      if (snap.exists()) throw new Error('DUPLICATE');
+      tx.set(profileRef, {
+        nickname:  pendingNewNick,
+        realName:  pendingRealName,
+        pin,
+        batchId:   pendingBatchId,
+        batches:   [pendingBatchId],
+        isAdmin:   false,
+        joinedAt:  serverTimestamp()
+      });
+    });
+    myId          = pendingNewNick;
+    myName        = pendingNewNick;
+    amIAdmin      = false;
+    myBatchId     = pendingBatchId;
+    myBatches     = [pendingBatchId];
+    currentBatch  = pendingBatchId;
+    pendingRealName = null;
+    pendingBatchId  = null;
+    localStorage.setItem('essay_currentBatch', currentBatch);
+    localStorage.setItem('essay_session', myId);
+    showMain();
+  } catch (err) {
+    if (err.message === 'DUPLICATE') {
+      errEl.textContent = '이미 사용 중인 닉네임입니다. 이전으로 돌아가 다른 닉네임을 입력해주세요.';
+    } else {
+      errEl.textContent = '가입에 실패했습니다. 다시 시도해주세요.';
+    }
+    btn.disabled = false; btn.textContent = '가입 완료';
+  }
+});
+document.getElementById('newPinInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('newPinBtn').click();
+});
+document.getElementById('backToNewNick').addEventListener('click', () => {
+  showStep('authStepNewNick');
+  document.getElementById('newPinInput').value = '';
+  document.getElementById('newPinError').textContent = '';
+  pendingNewNick = null;
+});
+
+// ── 기존 Step 1: 닉네임 ──────────────────────────────────────────────────────
+document.getElementById('retNickBtn').addEventListener('click', async () => {
+  const nickname = document.getElementById('retNickInput').value.trim();
+  const errEl    = document.getElementById('retNickError');
+  errEl.textContent = '';
+
+  if (!nickname) { errEl.textContent = '닉네임을 입력해주세요.'; return; }
+
+  const btn = document.getElementById('retNickBtn');
+  btn.disabled = true; btn.textContent = '확인 중...';
+  try {
+    const snap = await getDoc(doc(db, 'profiles', nickname));
+    if (!snap.exists()) {
+      errEl.textContent = '등록되지 않은 닉네임입니다. 신규 가입을 이용해주세요.';
+      return;
+    }
+    document.getElementById('retPinSub').textContent = `"${nickname}" 의 비밀번호 4자리를 입력해주세요.`;
+    showStep('authStepRetPin');
+    document.getElementById('retPinInput').value = '';
+    document.getElementById('retPinInput').focus();
+  } catch {
+    errEl.textContent = '오류가 발생했습니다. 다시 시도해주세요.';
+  } finally {
+    btn.disabled = false; btn.textContent = '다음';
+  }
+});
+document.getElementById('retNickInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('retNickBtn').click();
+});
+document.getElementById('backToStep0FromRet').addEventListener('click', () => {
+  showStep('authStep0');
+  document.getElementById('retNickInput').value = '';
+  document.getElementById('retNickError').textContent = '';
+});
+
+// ── 기존 Step 2: 비밀번호 확인 ───────────────────────────────────────────────
+document.getElementById('retPinBtn').addEventListener('click', async () => {
+  const nickname = document.getElementById('retNickInput').value.trim();
+  const pin      = document.getElementById('retPinInput').value.trim();
+  const errEl    = document.getElementById('retPinError');
+  errEl.textContent = '';
+
+  if (!pin || pin.length !== 4 || !/^[0-9]{4}$/.test(pin)) {
+    errEl.textContent = '숫자 4자리를 입력해주세요.'; return;
+  }
+
+  const btn = document.getElementById('retPinBtn');
+  btn.disabled = true; btn.textContent = '확인 중...';
+  try {
+    const snap = await getDoc(doc(db, 'profiles', nickname));
+    const data = snap.data();
+    if (data.pin && data.pin !== pin) {
+      errEl.textContent = '비밀번호가 올바르지 않습니다.';
+      btn.disabled = false; btn.textContent = '로그인';
+      return;
+    }
+    myId         = nickname;
+    myName       = data.nickname;
+    amIAdmin     = !!data.isAdmin;
+    myBatchId    = data.batchId || 'pilot';
+    myBatches    = data.batches || [myBatchId];
+    const storedBatch = localStorage.getItem('essay_currentBatch');
+    currentBatch = (storedBatch && myBatches.includes(storedBatch)) ? storedBatch : myBatchId;
+    localStorage.setItem('essay_session', myId);
+    showMain();
+  } catch {
+    errEl.textContent = '오류가 발생했습니다. 다시 시도해주세요.';
+    btn.disabled = false; btn.textContent = '로그인';
+  }
+});
+document.getElementById('retPinInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('retPinBtn').click();
+});
+document.getElementById('backToRetNick').addEventListener('click', () => {
+  showStep('authStepRetNick');
+  document.getElementById('retPinInput').value = '';
+  document.getElementById('retPinError').textContent = '';
+});
+
+// ── 앱 시작 ──────────────────────────────────────────────────────────────────
+function startApp() {
+  document.getElementById('myCircle').textContent = myName[0];
+  document.getElementById('mainTitle').onclick = () => { if (myBatches.length > 1) openBatchPanel(); };
+  document.getElementById('myCircle').onclick = () => { if (myBatches.length > 1) openBatchPanel(); };
+
+  // 기수 필터 레이아웃 대응 조정
+  const filterBtnMember = document.getElementById('filterBtnMember');
+  if (currentBatch === 'pilot') {
+    filterBtnMember.classList.add('hidden'); // 파일럿 1기는 카루셀 형태이므로 멤버별 분리 버튼 숨김
+  } else {
+    filterBtnMember.classList.remove('hidden');
+  }
+
+  if (amIAdmin) {
+    let adminBtn = document.getElementById('adminOpenBtn');
+    if (!adminBtn) {
+      adminBtn = el('button', {
+        style: { background:'none', border:'1.5px solid #111', borderRadius:'8px',
+                 padding:'5px 10px', fontSize:'12px', fontWeight:'700', cursor:'pointer', marginRight:'8px' },
+        textContent: '글감관리'
+      });
+      adminBtn.id = 'adminOpenBtn';
+      document.querySelector('.header').insertBefore(adminBtn, document.getElementById('myCircle'));
+    }
+    adminBtn.onclick = () => { renderKeywordList(); toggleModal('adminModal', true); };
+  }
+
+  if (profilesUnsub) profilesUnsub();
+  profilesUnsub = onSnapshot(collection(db, 'profiles'), snap => {
+    userMap = {};
+    snap.forEach(d => {
+      const data = d.data();
+      const bArr = data.batches || [data.batchId || 'pilot'];
+      if (bArr.includes(currentBatch)) userMap[d.id] = data.nickname;
+    });
+    renderStatusAndWelcome();
+    renderFeed();
+  });
+
+  const nowISO = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  })();
+  getDocs(query(collection(db, 'keywords'), where('batchId', '==', currentBatch), where('datetime', '<=', nowISO), orderBy('datetime', 'desc'), limit(1))).then(snap => {
+    if (!snap.empty) {
+      currentKeywordDatetime = snap.docs[0].data().datetime || null;
+    }
+    if (postsUnsub) postsUnsub();
+    postsUnsub = onSnapshot(query(collection(db, 'posts'), where('batchId', '==', currentBatch)), snap => {
+      allPosts = [];
+      const doneIds = new Set();
+      snap.forEach(s => {
+        const d = s.data();
+        if (isAfterCurrentKeyword(d.createdAt)) doneIds.add(d.uid);
+        allPosts.push({ id: s.id, ...d });
+      });
+      todaySubmitted = doneIds.has(myId);
+      document.getElementById('writeForm').classList.toggle('hidden', todaySubmitted);
+      document.getElementById('alreadySubmitted').classList.toggle('hidden', !todaySubmitted);
+      renderStatusAndWelcome(doneIds);
+      renderFeed();
+
+      const _d = new Date(); const _day = _d.getDay(); const _h = _d.getHours();
+      if (_day === 6 && _h < 7) subscribeKeywords();
+    });
+  });
+
+  subscribeKeywords();
+
+  if (globalKeywordsUnsub) globalKeywordsUnsub();
+  globalKeywordsUnsub = onSnapshot(query(collection(db, 'keywords'), where('batchId', '==', currentBatch), orderBy('datetime', 'desc')), snap => {
+    allKeywords = [];
+    snap.forEach(d => allKeywords.push({ id: d.id, ...d.data() }));
+    scheduleNextKeywordRefresh();
+  });
+
+  scheduleNextKeywordRefresh();
+
+  if (!todaySubmitted) restoreDraft();
+}
+
+function shouldHideKeyword() {
+  const now  = new Date();
+  const day  = now.getDay();
+  const hour = now.getHours();
+  if (day === 6 && hour >= 7) return true;
+  if (day === 0)              return true;
+  if (day === 1 && hour < 7)  return true;
+  return false;
+}
+
+function subscribeKeywords() {
+  if (keywordsUnsub) keywordsUnsub();
+
+  if (shouldHideKeyword()) {
+    document.getElementById('dispKeyword').textContent = '없음';
+    document.getElementById('writeTabKeyword').textContent = '없음';
+    return;
+  }
+
+  const now = new Date();
+  const day  = now.getDay();
+  const hour = now.getHours();
+  const isFriMidnightToSat7 = (day === 6 && hour < 7);
+
+  const nowISO = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  if (isFriMidnightToSat7) {
+    const q = query(collection(db, 'keywords'), where('batchId', '==', currentBatch), where('datetime', '<=', nowISO), orderBy('datetime', 'desc'), limit(1));
+    keywordsUnsub = onSnapshot(q, snap => {
+      if (snap.empty) {
+        document.getElementById('dispKeyword').textContent = '없음';
+        document.getElementById('writeTabKeyword').textContent = '글감 없음';
+        return;
+      }
+      const kwData = snap.docs[0].data();
+      currentKeywordDatetime = kwData.datetime || null;
+
+      if (todaySubmitted) {
+        document.getElementById('dispKeyword').textContent = '없음';
+        document.getElementById('writeTabKeyword').textContent = '없음';
+      } else {
+        document.getElementById('dispKeyword').textContent = kwData.text;
+        document.getElementById('writeTabKeyword').textContent = kwData.text;
+      }
+    });
+    return;
+  }
+
+  keywordsUnsub = onSnapshot(
+    query(collection(db, 'keywords'), where('batchId', '==', currentBatch), where('datetime', '<=', nowISO), orderBy('datetime', 'desc'), limit(1)),
+    snap => {
+      if (snap.empty) {
+        document.getElementById('dispKeyword').textContent = '글감이 없습니다';
+        document.getElementById('writeTabKeyword').textContent = '글감 없음';
+        return;
+      }
+      snap.forEach(d => {
+        const t = d.data().text;
+        currentKeywordDatetime = d.data().datetime || null;
+        document.getElementById('dispKeyword').textContent = t;
+        document.getElementById('writeTabKeyword').textContent = t;
+      });
+    }
+  );
+}
+
+window.openBatchPanel = () => {
+  const listEl = document.getElementById('batchBtnList');
+  listEl.innerHTML = '';
+  myBatches.forEach(bId => {
+    const btn = el('button', {
+      className: 'batch-btn' + (bId === currentBatch ? ' active' : ''),
+      textContent: BATCH_LABELS[bId] || `기수 ${bId}`
+    });
+    btn.addEventListener('click', () => {
+      if (bId === currentBatch) { closeBatchPanel(); return; }
+      currentBatch = bId;
+      localStorage.setItem('essay_currentBatch', currentBatch);
+      closeBatchPanel();
+      if (profilesUnsub) profilesUnsub();
+      if (postsUnsub) postsUnsub();
+      if (keywordsUnsub) keywordsUnsub();
+      if (globalKeywordsUnsub) globalKeywordsUnsub();
+      if (kwRefreshTimer) clearTimeout(kwRefreshTimer);
+      startApp();
+    });
+    listEl.appendChild(btn);
+  });
+  document.getElementById('batchPanel').classList.add('open');
+  document.getElementById('batchOverlay').classList.add('open');
+};
+window.closeBatchPanel = () => {
+  document.getElementById('batchPanel').classList.remove('open');
+  document.getElementById('batchOverlay').classList.remove('open');
+};
+
+let kwRefreshTimer = null;
+
+function resubscribePosts() {
+  if (postsUnsub) postsUnsub();
+  postsUnsub = onSnapshot(query(collection(db, 'posts'), where('batchId', '==', currentBatch)), snap => {
+    allPosts = [];
+    const doneIds = new Set();
+    snap.forEach(s => {
+      const d = s.data();
+      if (isAfterCurrentKeyword(d.createdAt)) doneIds.add(d.uid);
+      allPosts.push({ id: s.id, ...d });
+    });
+    todaySubmitted = doneIds.has(myId);
+    document.getElementById('writeForm').classList.toggle('hidden', todaySubmitted);
+    document.getElementById('alreadySubmitted').classList.toggle('hidden', !todaySubmitted);
+    renderStatusAndWelcome(doneIds);
+    renderFeed();
+
+    const _d = new Date(); const _day = _d.getDay(); const _h = _d.getHours();
+    if (_day === 6 && _h < 7) subscribeKeywords();
+  });
+}
+
+async function scheduleNextKeywordRefresh() {
+  if (kwRefreshTimer) clearTimeout(kwRefreshTimer);
+  const now = new Date();
+  const nowISO = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  try {
+    const snap = await getDocs(query(collection(db, 'keywords'), where('batchId', '==', currentBatch), where('datetime', '>', nowISO), orderBy('datetime', 'asc'), limit(1)));
+    if (!snap.empty) {
+      const nextDatetime = snap.docs[0].data().datetime;
+      const nextDate     = new Date(nextDatetime);
+      const msUntilNext  = nextDate - new Date() + 1000;
+
+      kwRefreshTimer = setTimeout(async () => {
+        currentKeywordDatetime = nextDatetime;
+        subscribeKeywords();
+        resubscribePosts();
+        scheduleNextKeywordRefresh();
+      }, msUntilNext);
+    }
+  } catch(e) {
+    console.warn('다음 글감 타이머 설정 실패:', e);
+  }
+}
+
+// ── 백그라운드 복귀 시 글감 갱신 ────────────────────────────────────────────
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    subscribeKeywords();
+    scheduleNextKeywordRefresh();
+  }
+});
+
+// ── 오늘 탭 ──────────────────────────────────────────────────────────────────
+function renderStatusAndWelcome(doneIds = new Set()) {
+  const welcomeEl = document.getElementById('dynamicWelcome');
+  if (!welcomeEl) return;
+  welcomeEl.innerHTML = '';
+  const boldEl = el('b', { textContent: myName });
+
+  let line1, line2;
+  if (shouldHideKeyword()) {
+    line1 = '님, 주말은 클럽도';
+    line2 = '쉬어갑니다. 푹 쉬세요!';
+  } else if (doneIds.has(myId)) {
+    line1 = '님의 생각이';
+    line2 = '차곡 쌓였어요';
+  } else {
+    line1 = '님, 오늘의 생각을';
+    line2 = '붙잡아 보세요!';
+  }
+
+  welcomeEl.appendChild(boldEl);
+  welcomeEl.appendChild(document.createTextNode(line1));
+  welcomeEl.appendChild(document.createElement('br'));
+  welcomeEl.appendChild(document.createTextNode(line2));
+
+  const sList = document.getElementById('statusList');
+  if (!sList) return;
+  sList.innerHTML = '';
+  const hideKeyword = shouldHideKeyword();
+  Object.entries(userMap).forEach(([id, name]) => {
+    const done = doneIds.has(id);
+    const card = el('div', { style: { border:'2px solid #111', padding:'15px', borderRadius:'20px', display:'flex', alignItems:'center', gap:'10px' } });
+    card.appendChild(el('b', { textContent: name }));
+    if (!hideKeyword) {
+      card.appendChild(el('span', {
+        style: { fontSize:'10px', padding:'2px 5px', border:'1px solid #111', borderRadius:'5px',
+                 background: done ? '#111' : '#FFF', color: done ? '#FFF' : '#111' },
+        textContent: done ? '완료' : '미제출'
+      }));
+    }
+    sList.appendChild(card);
+  });
+}
+
+// ── 피드 필터 상태 ────────────────────────────────────────────────────────────
+let activeFilter     = 'all';
+let selectedMemberId = null;
+let selectedKeyword  = null;
+
+// ── 필터 적용 ─────────────────────────────────────────────────────────────────
+window.applyFilter = (type, payload) => {
+  activeFilter = type;
+  closePickers();
+  updateFilterButtons();
+
+  if (type === 'keyword' && payload) {
+    selectedKeyword = payload;
+  } else if (type === 'member' && payload) {
+    selectedMemberId = payload;
+  } else {
+    selectedKeyword  = null;
+    selectedMemberId = null;
+  }
+  renderFeed();
+};
+
+function updateFilterButtons() {
+  const ids = ['All', 'Mine', 'Keyword', 'Member'];
+  ids.forEach(id => {
+    const btn = document.getElementById('filterBtn' + id);
+    if (!btn) return;
+    const map = { All: 'all', Mine: 'mine', Keyword: 'keyword', Member: 'member' };
+    btn.classList.toggle('active', activeFilter === map[id]);
+  });
+}
+
+// ── 바텀 시트 열기/닫기 ─────────────────────────────────────────────────────
+function openSheet(sheetId) {
+  document.getElementById('sheetOverlay').classList.add('open');
+  document.getElementById(sheetId).classList.add('open');
+  document.body.style.overflow = 'hidden'; 
+}
+
+window.closeAllSheets = () => {
+  document.getElementById('sheetOverlay').classList.remove('open');
+  document.getElementById('keywordSheet').classList.remove('open');
+  document.getElementById('memberSheet').classList.remove('open');
+  document.body.style.overflow = '';
+};
+
+function closePickers() {
+  closeAllSheets();
+}
+
+// ── 글감별 피커 ─────────────────────────────────────────────────────────────────
+window.toggleKeywordPicker = (e) => {
+  e?.stopPropagation();
+  const sheet = document.getElementById('keywordSheet');
+  if (sheet.classList.contains('open')) {
+    closeAllSheets();
+  } else {
+    closeAllSheets();
+    buildKeywordList();
+    openSheet('keywordSheet');
+  }
+};
+
+function buildKeywordList() {
+  const listEl = document.getElementById('keywordSheetList');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  const _now = new Date();
+  const _pad = n => String(n).padStart(2, '0');
+  const nowISO = `${_now.getFullYear()}-${_pad(_now.getMonth()+1)}-${_pad(_now.getDate())}T${_pad(_now.getHours())}:${_pad(_now.getMinutes())}`;
+
+  const visibleKeywords = allKeywords.filter(kw => {
+    if (!kw.datetime) return true;
+    return kw.datetime <= nowISO;
+  });
+
+  const sorted = [...visibleKeywords].sort((a, b) =>
+    (b.datetime || '').localeCompare(a.datetime || '')
+  );
+
+  if (sorted.length === 0) {
+    listEl.appendChild(el('div', { style:{color:'#999',fontSize:'13px',padding:'8px 0'}, textContent:'아직 오픈된 글감이 없습니다.' }));
+    return;
+  }
+
+  sorted.forEach(kw => {
+    const isSelected = kw.text === selectedKeyword && activeFilter === 'keyword';
+    let dateLabel = '';
+    if (kw.datetime) {
+      const parts = kw.datetime.split('T')[0].split('-');
+      dateLabel = `${parseInt(parts[1])}월 ${parseInt(parts[2])}일`;
+    }
+
+    const item = el('div', { className: 'member-item' + (isSelected ? ' selected' : '') });
+    const textWrap = el('div', { style: { flex:'1', minWidth:'0' } });
+    const kwText = el('div', { style: { fontWeight:'800', fontSize:'13px', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }, textContent: kw.text });
+    const kwDate = el('div', { style: { fontSize:'11px', marginTop:'2px', opacity:'0.6' }, textContent: dateLabel });
+    
+    textWrap.appendChild(kwText);
+    textWrap.appendChild(kwDate);
+    item.appendChild(textWrap);
+
+    const count = allPosts.filter(p => p.keyword === kw.text).length;
+    item.appendChild(el('span', { style:{ fontSize:'11px', fontWeight:'700', flexShrink:'0' }, textContent: `${count}편` }));
+    item.addEventListener('click', () => {
+      applyFilter('keyword', kw.text);
+    });
+
+    listEl.appendChild(item);
+  });
+}
+
+// ── 멤버 피커 ─────────────────────────────────────────────────────────────────
+window.toggleMemberPicker = (e) => {
+  e?.stopPropagation();
+  const sheet = document.getElementById('memberSheet');
+  if (sheet.classList.contains('open')) {
+    closeAllSheets();
+  } else {
+    closeAllSheets();
+    buildMemberList();
+    openSheet('memberSheet');
+  }
+};
+
+function buildMemberList() {
+  const listEl = document.getElementById('memberList');
+  listEl.innerHTML = '';
+
+  const members = Object.entries(userMap).sort(([aId, aName], [bId, bName]) => {
+    if (aId === myId) return -1;
+    if (bId === myId) return 1;
+    return aName.localeCompare(bName, 'ko');
+  });
+
+  members.forEach(([uid, name]) => {
+    const isSelected = uid === selectedMemberId && activeFilter === 'member';
+    const item = el('div', { className: 'member-item' + (isSelected ? ' selected' : '') });
+    const avatar = el('div', { className: 'member-avatar', textContent: name[0] });
+    const nameEl = el('span', { textContent: uid === myId ? `${name} (나)` : name });
+    item.appendChild(avatar);
+    item.appendChild(nameEl);
+    item.addEventListener('click', () => {
+      applyFilter('member', uid);
+    });
+    listEl.appendChild(item);
+  });
+}
+
+// ── 피드 렌더 ─────────────────────────────────────────────────────────────────
+window.renderFeed = () => {
+  const feedEl = document.getElementById('feedList');
+  if (!feedEl) return;
+  feedEl.innerHTML = '';
+
+  const sorted = [...allPosts].sort((a, b) => (b.createdAt?.toDate() || 0) - (a.createdAt?.toDate() || 0));
+
+  // 🎯 파일럿 1기(pilot) 전용 가로 슬라이드(카루셀) 분기 분정
+  if (currentBatch === 'pilot') {
+    renderCarouselFeed(feedEl, sorted);
+    return;
+  }
+
+  // ── [기존 유지] 파일럿 2기 및 정식 기수용 기존 세로 피드 로직 ──────────────────────
+  if (activeFilter === 'all') {
+    const posts = sorted.slice(0, 50);
+    if (posts.length === 0) feedEl.appendChild(emptyState('아직 올라온 글이 없어요'));
+    else posts.forEach(p => feedEl.appendChild(buildFeedCard(p)));
+    return;
+  }
+  if (activeFilter === 'mine') {
+    const mine = sorted.filter(p => p.uid === myId);
+    if (mine.length === 0) feedEl.appendChild(emptyState('아직 작성한 글이 없어요'));
+    else mine.forEach(p => feedEl.appendChild(buildFeedCard(p)));
+    return;
+  }
+  if (activeFilter === 'keyword' && selectedKeyword) {
+    const filtered = sorted.filter(p => p.keyword === selectedKeyword);
+    if (filtered.length === 0) feedEl.appendChild(emptyState('해당 글감에 올라온 글이 없어요'));
+    else filtered.forEach(p => feedEl.appendChild(buildFeedCard(p)));
+    return;
+  }
+  if (activeFilter === 'member' && selectedMemberId) {
+    const filtered = sorted.filter(p => p.uid === selectedMemberId);
+    if (filtered.length === 0) feedEl.appendChild(emptyState('아직 작성한 글이 없어요'));
+    else filtered.forEach(p => feedEl.appendChild(buildFeedCard(p)));
+    return;
+  }
+};
+
+// ── 파일럿 1기 전용: 가로 슬라이드 뼈대 렌더링 함수 ─────────────────────────────────
+function renderCarouselFeed(container, sortedPosts) {
+  let filtered = sortedPosts;
+
+  // 필터 레이아웃 조건 대응 분기
+  if (activeFilter === 'mine') {
+    filtered = sortedPosts.filter(p => p.uid === myId);
+  } else if (activeFilter === 'keyword' && selectedKeyword) {
+    filtered = sortedPosts.filter(p => p.keyword === selectedKeyword);
+  }
+
+  if (filtered.length === 0) {
+    container.appendChild(emptyState('조건에 맞는 에세이가 없습니다.'));
+    return;
+  }
+
+  // 글감(keyword)별로 그룹 정렬
+  const groupMap = {};
+  filtered.forEach(p => {
+    const kw = p.keyword || '기타 글감';
+    if (!groupMap[kw]) groupMap[kw] = [];
+    groupMap[kw].push(p);
+  });
+
+  const carouselWrapper = el('div', { className: 'carousel-container' });
+
+  Object.entries(groupMap).forEach(([keyword, posts]) => {
+    const section = el('div', { className: 'carousel-section' });
+    
+    const header = el('div', { className: 'carousel-keyword-header' });
+    header.appendChild(el('h3', { className: 'carousel-keyword-title', textContent: `# ${keyword}` }));
+    header.appendChild(el('span', { className: 'carousel-keyword-count', textContent: `총 ${posts.length}편` }));
+    section.appendChild(header);
+
+    // 가로 스크롤 트랙 생성
+    const track = el('div', { className: 'carousel-track' });
+    posts.forEach(p => {
+      track.appendChild(buildCarouselCard(p));
+    });
+
+    section.appendChild(track);
+    carouselWrapper.appendChild(section);
+  });
+
+  container.appendChild(carouselWrapper);
+}
+
+// ── 파일럿 1기 전용: 대형 카루셀 카드 컴포넌트 생성 ──────────────────────────────
+function buildCarouselCard(p) {
+  const name = userMap[p.uid] || '멤버';
+  const isMy = p.uid === myId;
+  const isPrivate = p.isPrivate && !isMy;
+
+  const card = el('div', { className: 'carousel-card' });
+
+  // 상단 바 (작성자 및 액션버튼)
+  const topRow = el('div', { className: 'carousel-card-top' });
+  topRow.appendChild(el('b', { style: { fontSize: '14.5px' }, textContent: isMy ? `${name} (나)` : name }));
+
+  const btnWrap = el('div', { style: { display: 'flex', gap: '10px' } });
+  if (isMy) {
+    const editBtn = el('span', { style: { textDecoration: 'underline', cursor: 'pointer', fontSize: '11.5px', color: '#666' }, textContent: '수정' });
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openEditModal(p.id, p.title || '', p.text);
+    });
+    btnWrap.appendChild(editBtn);
+  }
+  if (amIAdmin) {
+    const delBtn = el('span', { style: { textDecoration: 'underline', cursor: 'pointer', fontSize: '11.5px', color: 'var(--accent)' }, textContent: '삭제' });
+    delBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!confirm('운영진 권한으로 이 글을 삭제하시겠습니까?')) return;
+      try { await deleteDoc(doc(db, 'posts', p.id)); } catch { alert('삭제 실패'); }
+    });
+    btnWrap.appendChild(delBtn);
+  }
+  topRow.appendChild(btnWrap);
+  card.appendChild(topRow);
+
+  // 제목
+  if (p.title) {
+    card.appendChild(el('h4', { className: 'carousel-card-title', textContent: p.title }));
+  } else {
+    card.appendChild(el('div', { style: { height: '8px' } }));
+  }
+
+  // 본문 (최대 10줄 제한으로 답답함 해결)
+  const bodyText = isPrivate ? '비밀글입니다. 🔒' : p.text;
+  const bodyEl = el('p', {
+    className: 'carousel-card-body',
+    style: { color: isPrivate ? '#999' : '#222', fontStyle: isPrivate ? 'italic' : 'normal' },
+    textContent: bodyText
+  });
+  card.appendChild(bodyEl);
+
+  // 푸터 안내선 및 클릭 액션 설정
+  const footerRow = el('div', { className: 'carousel-card-footer' });
+  footerRow.appendChild(el('span', { textContent: isMy ? '내가 작성한 생각' : '멤버의 생각' }));
+  
+  if (!isPrivate) {
+    footerRow.appendChild(el('span', { style: { fontWeight: 'bold', color: '#111' }, textContent: '터치해서 크게 읽기 ↗' }));
+    card.style.cursor = 'pointer';
+    card.addEventListener('click', () => {
+      openFullTextSheet(name, p.keyword || '글감', p.title, p.text);
+    });
+  } else {
+    footerRow.appendChild(el('span', { textContent: '공개 제한' }));
+  }
+  card.appendChild(footerRow);
+
+  return card;
+}
+
+// ── 카루셀 전용: 클릭 시 바텀 시트 연동 상세 읽기 기능 ───────────────────────────
+function openFullTextSheet(writer, keyword, title, text) {
+  const sheet = document.getElementById('memberSheet'); 
+  const titleEl = sheet.querySelector('.sheet-title');
+  const bodyEl = document.getElementById('memberList'); 
+  
+  titleEl.textContent = `${writer}님의 에세이`;
+  bodyEl.innerHTML = '';
+  
+  // 태그 보완
+  bodyEl.appendChild(el('div', { className: 'keyword-tag', style: { marginBottom: '14px' }, textContent: `# ${keyword}` }));
+
+  if (title) {
+    bodyEl.appendChild(el('h3', { style: { margin: '0 0 16px 0', fontSize: '19px', fontWeight: '900', lineHeight: '1.4' }, textContent: title }));
+  }
+  
+  bodyEl.appendChild(el('p', { 
+    style: { whiteSpace: 'pre-wrap', lineHeight: '1.75', fontSize: '15.5px', color: '#111', margin: '0', paddingBottom: '40px' }, 
+    textContent: text 
+  }));
+  
+  openSheet('memberSheet');
+}
+
+function emptyState(text) {
+  return el('div', { style:{textAlign:'center',padding:'48px 0',color:'#999',fontSize:'14px'}, textContent: text });
+}
+
+// ── 피드 카드 생성 ────────────────────────────────────────────────────────────
+function buildFeedCard(p) {
+  const name      = userMap[p.uid] || '멤버';
+  const isMy      = p.uid === myId;
+  const isPrivate = p.isPrivate && !isMy;
+
+  const card = el('div', { className: 'feed-card' });
+  card.appendChild(el('div', { className: 'keyword-tag', textContent: `# ${p.keyword || '글감'}` }));
+
+  const headerRow = el('div', { style: { display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'4px' } });
+  headerRow.appendChild(el('b', { textContent: name }));
+
+  const btnWrap = el('div', { style: { display:'flex', gap:'10px' } });
+  if (isMy) {
+    const editBtn = el('span', { style: { textDecoration:'underline', cursor:'pointer', fontSize:'12px' }, textContent: '수정' });
+    editBtn.addEventListener('click', () => openEditModal(p.id, p.title || '', p.text));
+    btnWrap.appendChild(editBtn);
+  }
+  if (amIAdmin) {
+    const delBtn = el('span', { style: { textDecoration:'underline', cursor:'pointer', fontSize:'12px', color:'#ff4d4d' }, textContent: '삭제' });
+    delBtn.addEventListener('click', async () => {
+      if (!confirm('이 글을 삭제할까요?')) return;
+      try { await deleteDoc(doc(db, 'posts', p.id)); }
+      catch { alert('삭제에 실패했습니다.'); }
+    });
+    btnWrap.appendChild(delBtn);
+  }
+  headerRow.appendChild(btnWrap);
+  card.appendChild(headerRow);
+  if (p.title) card.appendChild(el('h3', { textContent: p.title, style: { margin:'8px 0' } }));
+
+  const bodyText = isPrivate ? '비밀글입니다. 🔒' : p.text;
+  const bodyEl = el('p', {
+    className: 'feed-body',
+    style: { color: isPrivate ? '#999' : '#111' },
+    textContent: bodyText
+  });
+  card.appendChild(bodyEl);
+
+  if (!isPrivate) {
+    requestAnimationFrame(() => {
+      const lineHeight = parseFloat(getComputedStyle(bodyEl).lineHeight) || 20;
+      const clampedHeight = lineHeight * 4;
+      bodyEl.style.maxHeight = 'none';
+      const fullHeight = bodyEl.scrollHeight;
+      bodyEl.style.maxHeight = '';
+      if (fullHeight > clampedHeight + 2) {
+        const moreBtn = el('button', { className: 'feed-more-btn', textContent: '더보기' });
+        moreBtn.addEventListener('click', () => {
+          const expanded = bodyEl.classList.toggle('expanded');
+          moreBtn.textContent = expanded ? '접기' : '더보기';
+        });
+        card.appendChild(moreBtn);
+      }
+    });
+  }
+  return card;
+}
+
+// ── 글 수정 ──────────────────────────────────────────────────────────────────
+function openEditModal(id, title, text) {
+  currentEditId = id;
+  document.getElementById('editPostTitle').value = title;
+  document.getElementById('editPostText').value  = text;
+  toggleModal('editPostModal', true);
+}
+document.getElementById('saveEditBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('saveEditBtn');
+  btn.disabled = true; btn.textContent = '수정 중...';
+  try {
+    await updateDoc(doc(db, 'posts', currentEditId), {
+      title: document.getElementById('editPostTitle').value,
+      text:  document.getElementById('editPostText').value
+    });
+    toggleModal('editPostModal', false);
+    alert('수정되었습니다.');
+  } catch {
+    alert('수정에 실패했습니다. 다시 시도해주세요.');
+  } finally {
+    btn.disabled = false; btn.textContent = '수정 완료';
+  }
+});
+
+// ── 임시저장 (Auto-save) ──────────────────────────────────────────────────────
+const DRAFT_KEY_TEXT  = 'essay_draft_text';
+const DRAFT_KEY_TITLE = 'essay_draft_title';
+let autosaveTimer = null;
+
+function saveDraft() {
+  const title = document.getElementById('postTitle')?.value || '';
+  const text  = document.getElementById('postText')?.value  || '';
+  localStorage.setItem(DRAFT_KEY_TITLE, title);
+  localStorage.setItem(DRAFT_KEY_TEXT,  text);
+  showAutosaveStatus('임시저장 됨');
+}
+
+function clearDraft() {
+  localStorage.removeItem(DRAFT_KEY_TITLE);
+  localStorage.removeItem(DRAFT_KEY_TEXT);
+}
+
+function restoreDraft() {
+  const title = localStorage.getItem(DRAFT_KEY_TITLE);
+  const text = localStorage.getItem(DRAFT_KEY_TEXT);
+  if (!title && !text) return;
+
+  const titleEl = document.getElementById('postTitle');
+  const textEl  = document.getElementById('postText');
+  if (titleEl && title) titleEl.value = title;
+  if (textEl  && text)  {
+    textEl.value = text;
+    const len = text.length;
+    const trimLen = text.trim().length;
+    const countEl = document.getElementById('charCount');
+    if (countEl) { countEl.textContent = len; countEl.style.color = len > 1000 ? '#ff4d4d' : '#999'; }
+    const btn = document.getElementById('submitBtn');
+    if (btn) { btn.disabled = trimLen === 0; btn.style.opacity = trimLen === 0 ? '0.3' : '1'; }
+  }
+  showAutosaveStatus('임시저장 불러옴');
+}
+
+function showAutosaveStatus(msg) {
+  const el2 = document.getElementById('autosaveStatus');
+  if (!el2) return;
+  el2.textContent = msg;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => { el2.textContent = ''; }, 2500);
+}
+
+document.getElementById('postText')?.addEventListener('input', e => {
+  const val = e.target.value;
+  const len = val.length;
+  const trimLen = val.trim().length;
+  const countEl = document.getElementById('charCount');
+  if (countEl) {
+    countEl.textContent = len;
+    countEl.style.color = len > 1000 ? '#ff4d4d' : '#999';
+  }
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = trimLen === 0;
+  btn.style.opacity = trimLen === 0 ? '0.3' : '1';
+
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(saveDraft, 500);
+});
+
+document.getElementById('postTitle')?.addEventListener('input', () => {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(saveDraft, 500);
+});
+
+document.getElementById('submitBtn').addEventListener('click', async () => {
+  if (todaySubmitted) { alert('오늘은 이미 제출하셨습니다!'); return; }
+  const text = document.getElementById('postText').value;
+  if (text.length > 1000) { alert('글자 수가 1000자를 초과했습니다.'); return; }
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = '제출 중...';
+  try {
+    await addDoc(collection(db, 'posts'), {
+      uid:       myId,
+      batchId:   currentBatch,
+      title:     document.getElementById('postTitle').value,
+      text:      document.getElementById('postText').value,
+      isPrivate: document.getElementById('isPrivate').checked,
+      keyword:   document.getElementById('writeTabKeyword').textContent,
+      createdAt: serverTimestamp()
+    });
+    todaySubmitted = true;
+    clearDraft();
+    document.getElementById('postTitle').value = '';
+    document.getElementById('postText').value  = '';
+    document.getElementById('writeForm').classList.add('hidden');
+    document.getElementById('alreadySubmitted').classList.remove('hidden');
+    switchTab('feed');
+  } catch {
+    alert('제출에 실패했습니다. 다시 시도해주세요.');
+    btn.disabled = false; btn.textContent = '제출하기';
+  }
+});
+
+// ── 글감 관리 (어드민) ───────────────────────────────────────────────────────
+function renderKeywordList() {
+  const listEl = document.getElementById('kwList');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  if (allKeywords.length === 0) {
+    listEl.appendChild(el('p', { style: { color:'#999', fontSize:'14px' }, textContent: '등록된 글감이 없습니다.' }));
+    return;
+  }
+  allKeywords.forEach(kw => {
+    const card = el('div', { className: 'kw-manage-card' });
+    const info = el('div');
+    info.appendChild(el('div', { style: { fontWeight:'700', fontSize:'15px' }, textContent: kw.text }));
+    const dtLabel = kw.datetime ? kw.datetime.replace('T', ' ') : (kw.date || '');
+    info.appendChild(el('div', { className: 'kw-date', textContent: dtLabel }));
+    card.appendChild(info);
+
+    const btns = el('div', { className: 'kw-manage-btns' });
+    const editBtn = el('button', { className: 'kw-btn', textContent: '수정' });
+    editBtn.addEventListener('click', () => {
+      const newText = prompt('글감 수정:', kw.text);
+      if (!newText?.trim()) return;
+      const newDT = prompt('공개 일시 수정 (YYYY-MM-DDTHH:MM, 예: 2025-05-01T07:00):', kw.datetime || (kw.date + 'T07:00'));
+      if (!newDT?.trim()) return;
+      updateDoc(doc(db, 'keywords', kw.id), { text: newText.trim(), datetime: newDT.trim() })
+        .then(() => renderKeywordList())
+        .catch(() => alert('수정 실패. 다시 시도해주세요.'));
+    });
+    const delBtn = el('button', { className: 'kw-btn del', textContent: '삭제' });
+    delBtn.addEventListener('click', async () => {
+      if (!confirm(`"${kw.text}" 글감을 삭제할까요?`)) return;
+      try { await deleteDoc(doc(db, 'keywords', kw.id)); renderKeywordList(); }
+      catch { alert('삭제 실패. 다시 시도해주세요.'); }
+    });
+    btns.appendChild(editBtn);
+    btns.appendChild(delBtn);
+    card.appendChild(btns);
+    listEl.appendChild(card);
+  });
+}
+
+document.getElementById('saveKwBtn').addEventListener('click', async () => {
+  const text = document.getElementById('newKw').value.trim();
+  const date = document.getElementById('kwDate').value;
+  const time = document.getElementById('kwTime').value || '07:00';
+  if (!text || !date) { alert('글감 내용과 날짜를 모두 입력해주세요.'); return; }
+  const datetime = date + 'T' + time;
+  const btn = document.getElementById('saveKwBtn');
+  btn.disabled = true; btn.textContent = '저장 중...';
+  try {
+    await addDoc(collection(db, 'keywords'), { text, datetime, batchId: currentBatch });
+    document.getElementById('newKw').value  = '';
+    document.getElementById('kwDate').value = '';
+    document.getElementById('kwTime').value = '07:00';
+    renderKeywordList();
+  } catch {
+    alert('저장 실패. 다시 시도해주세요.');
+  } finally {
+    btn.disabled = false; btn.textContent = '저장하기';
+  }
+});
+</script>
+</body>
+</html>
